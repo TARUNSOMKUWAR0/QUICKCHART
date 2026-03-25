@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuickChart - Premium Data Visualization</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- Navigation -->
+    <nav class="glass-nav">
+        <div class="logo">
+            <i class="fa-solid fa-chart-pie"></i> QuickChart
+        </div>
+        <div class="nav-links">
+            <button id="auth-btn" class="btn btn-outline" onclick="openAuthModal()">Login / Sign Up</button>
+            <div id="user-menu" class="hidden">
+                <span id="welcome-msg"></span>
+                <button class="btn btn-icon" onclick="toggleSidebar()" title="Recent Projects"><i class="fa-solid fa-folder-open"></i></button>
+                <button class="btn btn-text" onclick="logout()">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Sidebar for Recent Projects -->
+    <aside id="sidebar" class="sidebar hidden glass-panel">
+        <div class="sidebar-header">
+            <h3>Recent Projects</h3>
+            <button class="close-btn" onclick="toggleSidebar()"><i class="fa-solid fa-times"></i></button>
+        </div>
+        <div id="projects-list" class="projects-list">
+            <!-- Projects will be populated here -->
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="container">
+        <!-- Configuration Panel -->
+        <section class="config-panel glass-panel">
+            <h2><i class="fa-solid fa-sliders"></i> Chart Configuration</h2>
+            
+            <div class="form-group">
+                <label for="chart-title">Project Title</label>
+                <input type="text" id="chart-title" placeholder="e.g., Q3 Revenue Growth" class="glass-input">
+            </div>
+
+            <div class="form-group">
+                <label for="chart-type">Chart Type</label>
+                <select id="chart-type" class="glass-input">
+                    <option value="bar">Bar Chart</option>
+                    <option value="line">Line Chart</option>
+                    <option value="pie">Pie Chart</option>
+                    <option value="scatter">Scatter Plot</option>
+                    <option value="polarArea">Area Chart (Polar)</option>
+                </select>
+            </div>
+
+            <div class="data-entry">
+                <h3>Data Points</h3>
+                <div class="data-row header-row">
+                    <span>Label</span>
+                    <span>Value</span>
+                    <span>Action</span>
+                </div>
+                <div id="data-rows-container">
+                    <div class="data-row">
+                        <input type="text" class="glass-input data-label" placeholder="Label (e.g., Jan)">
+                        <input type="number" class="glass-input data-value" placeholder="Value (e.g., 50)">
+                        <button class="btn-icon remove-row" onclick="removeRow(this)"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </div>
+                <button class="btn btn-outline full-width" onclick="addDataRow()"><i class="fa-solid fa-plus"></i> Add Row</button>
+            </div>
+            
+            <div class="actions">
+                <button class="btn btn-primary full-width" onclick="generateChart()">Generate Chart <i class="fa-solid fa-wand-magic-sparkles"></i></button>
+                <button id="save-btn" class="btn btn-success full-width hidden" onclick="saveProject()">Save Project <i class="fa-solid fa-cloud-arrow-up"></i></button>
+            </div>
+        </section>
+
+        <!-- Visualization Panel -->
+        <section class="viz-panel glass-panel">
+            <div class="canvas-container">
+                <canvas id="myChart"></canvas>
+            </div>
+            <div id="empty-state" class="empty-state">
+                <i class="fa-solid fa-chart-column empty-icon"></i>
+                <p>Enter data and generate a chart to visualize it here.</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Auth Modal -->
+    <div id="auth-modal" class="modal-overlay hidden">
+        <div class="modal glass-panel">
+            <button class="close-btn modal-close" onclick="closeAuthModal()"><i class="fa-solid fa-times"></i></button>
+            <div class="auth-tabs">
+                <button class="tab active" onclick="switchAuthTab('login')">Login</button>
+                <button class="tab" onclick="switchAuthTab('register')">Register</button>
+            </div>
+            
+            <form id="auth-form" onsubmit="handleAuth(event)">
+                <input type="hidden" id="auth-action" value="login">
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" class="glass-input" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" class="glass-input" required>
+                </div>
+                <p id="auth-error" class="error-msg"></p>
+                <button type="submit" class="btn btn-primary full-width" id="auth-submit-btn">Login</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

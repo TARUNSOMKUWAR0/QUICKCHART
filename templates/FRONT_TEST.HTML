@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuickChart Studio</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --surface2: #1a1a24;
+    --surface3: #22222f;
+    --border: #2a2a3a;
+    --accent: #6c63ff;
+    --accent2: #ff6584;
+    --accent3: #43e97b;
+    --text: #e8e8f0;
+    --text2: #9090a8;
+    --text3: #606078;
+    --radius: 10px;
+    --radius-lg: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; }
+  button { cursor: pointer; border: none; font-family: inherit; font-size: 14px; transition: all 0.15s; }
+  input, select, textarea { font-family: inherit; font-size: 14px; }
+  .hidden { display: none !important; }
+
+  /* AUTH SCREEN */
+  #auth-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at 30% 40%, #1a0a3a 0%, #0a0a0f 60%);
+  }
+  .auth-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 40px;
+    width: 380px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+  .auth-logo { text-align: center; margin-bottom: 32px; }
+  .auth-logo h1 { font-size: 28px; font-weight: 700; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .auth-logo p { color: var(--text2); font-size: 13px; margin-top: 4px; }
+  .auth-tabs { display: flex; gap: 4px; background: var(--surface2); border-radius: 8px; padding: 4px; margin-bottom: 24px; }
+  .auth-tab { flex: 1; padding: 8px; text-align: center; border-radius: 6px; background: none; color: var(--text2); font-weight: 500; }
+  .auth-tab.active { background: var(--accent); color: #fff; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .field input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; color: var(--text); outline: none; }
+  .field input:focus { border-color: var(--accent); }
+  .btn-primary { width: 100%; padding: 12px; background: var(--accent); color: #fff; border-radius: 8px; font-weight: 600; font-size: 15px; }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .auth-error { color: #ff6584; font-size: 12px; text-align: center; margin-top: 12px; }
+  .auth-success { color: var(--accent3); font-size: 12px; text-align: center; margin-top: 12px; }
+
+  /* MAIN APP */
+  #app { display: flex; flex-direction: column; height: 100vh; }
+  
+  /* TOPBAR */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    height: 52px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .logo-mark { font-size: 18px; font-weight: 800; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .topbar-nav { display: flex; gap: 2px; }
+  .nav-btn { padding: 6px 14px; border-radius: 6px; background: none; color: var(--text2); font-weight: 500; }
+  .nav-btn.active, .nav-btn:hover { background: var(--surface3); color: var(--text); }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+  .user-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .btn-sm { padding: 6px 14px; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; }
+  .btn-sm:hover { filter: brightness(1.1); }
+  .btn-outline { padding: 6px 14px; border-radius: 6px; background: none; border: 1px solid var(--border); color: var(--text2); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--text); }
+
+  /* MAIN LAYOUT */
+  .main-content { display: flex; flex: 1; overflow: hidden; }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 260px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+  .sidebar-section { padding: 16px; border-bottom: 1px solid var(--border); }
+  .sidebar-section h3 { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+  
+  /* Chart type grid */
+  .chart-type-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .chart-type-btn {
+    aspect-ratio: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    background: var(--surface2);
+    border: 1.5px solid transparent;
+    border-radius: 8px;
+    color: var(--text2);
+    font-size: 10px;
+    transition: all 0.15s;
+  }
+  .chart-type-btn:hover { border-color: var(--border); color: var(--text); }
+  .chart-type-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(108,99,255,0.1); }
+  .chart-type-btn svg { width: 22px; height: 22px; }
+
+  /* Color controls */
+  .color-palette { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .color-swatch { width: 24px; height: 24px; border-radius: 6px; cursor: pointer; border: 2px solid transparent; transition: all 0.15s; }
+  .color-swatch:hover, .color-swatch.active { border-color: #fff; transform: scale(1.15); }
+  .label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .label-row label { font-size: 12px; color: var(--text2); }
+  .toggle { width: 36px; height: 20px; border-radius: 10px; background: var(--surface3); border: none; position: relative; transition: all 0.2s; cursor: pointer; }
+  .toggle.on { background: var(--accent); }
+  .toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: all 0.2s; }
+  .toggle.on::after { left: 19px; }
+  .range-group { margin-bottom: 10px; }
+  .range-group label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+  .range-group input[type=range] { width: 100%; accent-color: var(--accent); }
+  .color-input-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .color-input-row label { font-size: 12px; color: var(--text2); flex: 1; }
+  .color-input-row input[type=color] { width: 32px; height: 28px; border: 1px solid var(--border); border-radius: 6px; background: none; cursor: pointer; }
+  .select-field { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; color: var(--text); outline: none; margin-bottom: 10px; }
+  .select-field:focus { border-color: var(--accent); }
+
+  /* WORKSPACE */
+  .workspace { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .workspace-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .workspace-toolbar input[type=text] { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; color: var(--text); width: 200px; }
+  .workspace-toolbar input:focus { border-color: var(--accent); outline: none; }
+  .spacer { flex: 1; }
+  .btn-icon { width: 32px; height: 32px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); color: var(--text2); display: flex; align-items: center; justify-content: center; }
+  .btn-icon:hover { border-color: var(--accent); color: var(--accent); }
+  
+  .workspace-body { flex: 1; display: flex; gap: 0; overflow: hidden; }
+  .chart-area { flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+  .chart-container { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; position: relative; }
+  .chart-container canvas { max-height: 400px; }
+
+  /* DATA PANEL */
+  .data-panel { width: 340px; background: var(--surface); border-left: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden; }
+  .panel-tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .panel-tab { flex: 1; padding: 12px; text-align: center; background: none; color: var(--text2); font-weight: 500; font-size: 13px; border-bottom: 2px solid transparent; }
+  .panel-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .panel-content { flex: 1; overflow-y: auto; padding: 16px; }
+  
+  /* DATA TABLE */
+  .data-table-wrap { overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th { background: var(--surface2); padding: 8px 10px; text-align: left; color: var(--text2); font-weight: 600; border-bottom: 1px solid var(--border); position: sticky; top: 0; }
+  .data-table td { padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--text); }
+  .data-table tr:hover td { background: rgba(255,255,255,0.03); }
+  .data-table input { width: 100%; background: none; border: 1px solid transparent; border-radius: 4px; padding: 3px 6px; color: var(--text); }
+  .data-table input:focus { background: var(--surface2); border-color: var(--accent); outline: none; }
+
+  .add-row-btn { width: 100%; padding: 8px; background: none; border: 1px dashed var(--border); border-radius: 8px; color: var(--text3); margin-top: 8px; transition: all 0.15s; }
+  .add-row-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .import-area { border: 2px dashed var(--border); border-radius: 10px; padding: 24px; text-align: center; color: var(--text2); cursor: pointer; transition: all 0.15s; }
+  .import-area:hover, .import-area.drag-over { border-color: var(--accent); color: var(--accent); background: rgba(108,99,255,0.05); }
+  .import-area p { font-size: 13px; margin-top: 6px; }
+  .ai-input-area { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .ai-input-area textarea { width: 100%; background: none; border: none; color: var(--text); resize: none; outline: none; min-height: 80px; font-size: 13px; line-height: 1.5; }
+  .ai-send-btn { width: 100%; padding: 8px; background: var(--accent); color: #fff; border-radius: 6px; font-weight: 600; margin-top: 8px; }
+  .ai-send-btn:hover { filter: brightness(1.1); }
+  .ai-send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .ai-status { font-size: 12px; color: var(--text2); text-align: center; margin-top: 8px; }
+
+  /* PROJECTS VIEW */
+  #projects-view { flex: 1; overflow-y: auto; padding: 24px; }
+  .projects-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+  .projects-header h2 { font-size: 22px; font-weight: 700; }
+  .projects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+  .project-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .project-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(108,99,255,0.2); }
+  .project-card-preview { height: 120px; background: var(--surface2); border-radius: 8px; margin-bottom: 12px; display: flex; align-items: center; justify-content: center; color: var(--text3); overflow: hidden; position: relative; }
+  .project-card-preview canvas { max-width: 100%; max-height: 100%; }
+  .project-card h4 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .project-card p { font-size: 12px; color: var(--text2); }
+  .project-card-actions { position: absolute; top: 12px; right: 12px; display: flex; gap: 4px; opacity: 0; transition: all 0.15s; }
+  .project-card:hover .project-card-actions { opacity: 1; }
+  .icon-btn { width: 26px; height: 26px; border-radius: 6px; background: var(--surface3); border: 1px solid var(--border); color: var(--text2); display: flex; align-items: center; justify-content: center; font-size: 11px; }
+  .icon-btn:hover { color: var(--accent2); border-color: var(--accent2); }
+  .new-project-card { border-style: dashed; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 180px; color: var(--text3); gap: 8px; }
+  .new-project-card:hover { color: var(--accent); border-color: var(--accent); background: rgba(108,99,255,0.05); }
+  .new-project-card span { font-size: 32px; }
+  
+  /* LAYERS PANEL */
+  .layer-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface2); margin-bottom: 6px; border: 1px solid transparent; cursor: pointer; }
+  .layer-item:hover, .layer-item.active { border-color: var(--accent); }
+  .layer-dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+  .layer-name { flex: 1; font-size: 13px; }
+  .layer-vis { background: none; border: none; color: var(--text3); font-size: 12px; cursor: pointer; }
+  .layer-vis:hover { color: var(--text); }
+  .layer-color-swatch { width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--border); cursor: pointer; }
+
+  /* MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 28px; width: 440px; max-height: 80vh; overflow-y: auto; }
+  .modal h3 { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+  .btn-danger { padding: 8px 16px; background: var(--accent2); color: #fff; border-radius: 6px; font-weight: 600; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 18px; font-size: 13px; z-index: 200; animation: slideIn 0.2s ease; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+  .toast.success { border-color: var(--accent3); color: var(--accent3); }
+  .toast.error { border-color: var(--accent2); color: var(--accent2); }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  .export-options { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .export-btn { padding: 8px 14px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text2); font-size: 12px; }
+  .export-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .api-key-notice { background: rgba(108,99,255,0.1); border: 1px solid rgba(108,99,255,0.3); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 12px; color: var(--text2); }
+  .api-key-notice a { color: var(--accent); cursor: pointer; text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <h1>⚡ QuickChart Studio</h1>
+      <p>Beautiful charts from your data, instantly</p>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab('login')">Sign In</button>
+      <button class="auth-tab" onclick="switchAuthTab('register')">Register</button>
+    </div>
+    <div id="login-form">
+      <div class="field"><label>Email</label><input type="email" id="login-email" placeholder="you@example.com" /></div>
+      <div class="field"><label>Password</label><input type="password" id="login-password" placeholder="••••••••" /></div>
+      <button class="btn-primary" onclick="doLogin()">Sign In</button>
+    </div>
+    <div id="register-form" class="hidden">
+      <div class="field"><label>Name</label><input type="text" id="reg-name" placeholder="Your name" /></div>
+      <div class="field"><label>Email</label><input type="email" id="reg-email" placeholder="you@example.com" /></div>
+      <div class="field"><label>Password</label><input type="password" id="reg-password" placeholder="Min 6 characters" /></div>
+      <button class="btn-primary" onclick="doRegister()">Create Account</button>
+    </div>
+    <div id="auth-msg"></div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" class="hidden">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="logo-mark">⚡ QuickChart</div>
+      <div class="topbar-nav">
+        <button class="nav-btn active" id="nav-editor" onclick="switchView('editor')">Editor</button>
+        <button class="nav-btn" id="nav-projects" onclick="switchView('projects')">Projects</button>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span style="font-size:12px;color:var(--text2)" id="topbar-username"></span>
+      <button class="btn-outline" onclick="showApiKeyModal()">API Key</button>
+      <div class="user-avatar" id="user-avatar-btn" onclick="doLogout()">U</div>
+    </div>
+  </div>
+
+  <!-- EDITOR VIEW -->
+  <div class="main-content" id="editor-view">
+    <!-- LEFT SIDEBAR -->
+    <div class="sidebar">
+      <!-- Chart Types -->
+      <div class="sidebar-section">
+        <h3>Chart Type</h3>
+        <div class="chart-type-grid" id="chart-type-grid"></div>
+      </div>
+
+      <!-- Colors -->
+      <div class="sidebar-section">
+        <h3>Color Palette</h3>
+        <div class="color-palette" id="color-palette-btns"></div>
+        <div class="color-input-row"><label>Background</label><input type="color" id="bg-color" value="#13131a" oninput="updateChartOptions()"></div>
+        <div class="color-input-row"><label>Grid Lines</label><input type="color" id="grid-color" value="#2a2a3a" oninput="updateChartOptions()"></div>
+        <div class="color-input-row"><label>Text</label><input type="color" id="text-color" value="#e8e8f0" oninput="updateChartOptions()"></div>
+      </div>
+
+      <!-- Style Options -->
+      <div class="sidebar-section">
+        <h3>Appearance</h3>
+        <div class="range-group">
+          <label>Border Radius <span id="border-radius-val">4</span>px</label>
+          <input type="range" min="0" max="20" value="4" id="border-radius" oninput="document.getElementById('border-radius-val').textContent=this.value;updateChartOptions()">
+        </div>
+        <div class="range-group">
+          <label>Border Width <span id="border-width-val">1</span>px</label>
+          <input type="range" min="0" max="6" value="1" id="border-width" oninput="document.getElementById('border-width-val').textContent=this.value;updateChartOptions()">
+        </div>
+        <div class="range-group">
+          <label>Point Radius <span id="point-radius-val">4</span></label>
+          <input type="range" min="0" max="12" value="4" id="point-radius" oninput="document.getElementById('point-radius-val').textContent=this.value;updateChartOptions()">
+        </div>
+        <div class="range-group">
+          <label>Fill Alpha <span id="fill-alpha-val">0.2</span></label>
+          <input type="range" min="0" max="10" value="2" id="fill-alpha" oninput="document.getElementById('fill-alpha-val').textContent=(this.value/10).toFixed(1);updateChartOptions()">
+        </div>
+        <div class="label-row"><label>Smooth Lines</label><button class="toggle" id="toggle-smooth" onclick="toggleOption('smooth')"></button></div>
+        <div class="label-row"><label>Show Legend</label><button class="toggle on" id="toggle-legend" onclick="toggleOption('legend')"></button></div>
+        <div class="label-row"><label>Show Grid</label><button class="toggle on" id="toggle-grid" onclick="toggleOption('grid')"></button></div>
+        <div class="label-row"><label>Stacked</label><button class="toggle" id="toggle-stacked" onclick="toggleOption('stacked')"></button></div>
+        <div class="label-row"><label>Animations</label><button class="toggle on" id="toggle-animation" onclick="toggleOption('animation')"></button></div>
+        <label style="font-size:12px;color:var(--text2);display:block;margin-bottom:4px">Legend Position</label>
+        <select class="select-field" id="legend-position" onchange="updateChartOptions()">
+          <option value="top">Top</option>
+          <option value="bottom">Bottom</option>
+          <option value="left">Left</option>
+          <option value="right">Right</option>
+        </select>
+      </div>
+
+      <!-- Layers -->
+      <div class="sidebar-section">
+        <h3>Datasets / Layers</h3>
+        <div id="layers-list"></div>
+        <button class="add-row-btn" onclick="addDataset()">+ Add Dataset</button>
+      </div>
+    </div>
+
+    <!-- WORKSPACE -->
+    <div class="workspace">
+      <div class="workspace-toolbar">
+        <input type="text" id="chart-title-input" placeholder="Chart title..." value="My Chart" oninput="updateChartOptions()">
+        <input type="text" id="chart-subtitle" placeholder="Subtitle..." style="width:160px" oninput="updateChartOptions()">
+        <div class="spacer"></div>
+        <button class="btn-icon" title="Save" onclick="saveProject()">💾</button>
+        <div style="position:relative">
+          <button class="btn-icon" title="Export" onclick="toggleExportMenu()">⬇️</button>
+          <div id="export-menu" class="hidden" style="position:absolute;top:36px;right:0;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px;z-index:50;white-space:nowrap">
+            <button style="display:block;width:100%;text-align:left;padding:7px 14px;background:none;color:var(--text);border-radius:6px" onmouseenter="this.style.background='var(--surface2)'" onmouseleave="this.style.background='none'" onclick="exportChart('png')">Export PNG</button>
+            <button style="display:block;width:100%;text-align:left;padding:7px 14px;background:none;color:var(--text);border-radius:6px" onmouseenter="this.style.background='var(--surface2)'" onmouseleave="this.style.background='none'" onclick="exportChart('jpg')">Export JPG</button>
+            <button style="display:block;width:100%;text-align:left;padding:7px 14px;background:none;color:var(--text);border-radius:6px" onmouseenter="this.style.background='var(--surface2)'" onmouseleave="this.style.background='none'" onclick="exportChart('svg')">Export SVG</button>
+            <button style="display:block;width:100%;text-align:left;padding:7px 14px;background:none;color:var(--text);border-radius:6px" onmouseenter="this.style.background='var(--surface2)'" onmouseleave="this.style.background='none'" onclick="exportCSV()">Export CSV</button>
+            <button style="display:block;width:100%;text-align:left;padding:7px 14px;background:none;color:var(--text);border-radius:6px" onmouseenter="this.style.background='var(--surface2)'" onmouseleave="this.style.background='none'" onclick="exportJSON()">Export JSON</button>
+          </div>
+        </div>
+        <button class="btn-sm" onclick="saveProject()">Save Project</button>
+      </div>
+      <div class="workspace-body">
+        <div class="chart-area">
+          <div class="chart-container">
+            <canvas id="main-chart"></canvas>
+          </div>
+          <div id="chart-stats" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"></div>
+        </div>
+
+        <!-- DATA PANEL -->
+        <div class="data-panel">
+          <div class="panel-tabs">
+            <button class="panel-tab active" onclick="switchPanelTab('data')">Data</button>
+            <button class="panel-tab" onclick="switchPanelTab('import')">Import</button>
+            <button class="panel-tab" onclick="switchPanelTab('ai')">AI ✨</button>
+          </div>
+
+          <!-- DATA TAB -->
+          <div class="panel-content" id="panel-data">
+            <div style="display:flex;gap:6px;margin-bottom:12px">
+              <button class="btn-outline" style="flex:1;padding:6px" onclick="addColumn()">+ Column</button>
+              <button class="btn-outline" style="flex:1;padding:6px" onclick="addDataRow()">+ Row</button>
+            </div>
+            <div class="data-table-wrap">
+              <table class="data-table" id="data-table"></table>
+            </div>
+          </div>
+
+          <!-- IMPORT TAB -->
+          <div class="panel-content hidden" id="panel-import">
+            <div class="import-area" id="drop-zone" onclick="document.getElementById('file-input').click()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+              <div style="font-size:32px">📂</div>
+              <p>Drop CSV / JSON here</p>
+              <p style="font-size:11px;color:var(--text3);margin-top:4px">or click to browse</p>
+            </div>
+            <input type="file" id="file-input" class="hidden" accept=".csv,.json,.txt" onchange="handleFileImport(event)">
+            <div style="margin-top:16px">
+              <label style="font-size:12px;color:var(--text2);display:block;margin-bottom:6px">Or paste raw CSV:</label>
+              <textarea id="paste-csv" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;color:var(--text);resize:vertical;min-height:80px;outline:none;font-size:12px;font-family:monospace" placeholder="label,value1,value2&#10;Jan,10,20&#10;Feb,15,25"></textarea>
+              <button class="btn-outline" style="width:100%;margin-top:8px;padding:8px" onclick="importPastedCSV()">Parse & Import</button>
+            </div>
+          </div>
+
+          <!-- AI TAB -->
+          <div class="panel-content hidden" id="panel-ai">
+            <div class="api-key-notice">
+              Requires Anthropic API key. <a onclick="showApiKeyModal()">Set API key →</a>
+            </div>
+            <div class="ai-input-area">
+              <textarea id="ai-prompt" placeholder="Describe your data or chart...&#10;&#10;Examples:&#10;• 'Monthly sales: Jan 1200, Feb 1450, Mar 980...'&#10;• 'Compare CPU usage across 3 servers'&#10;• 'Show me a pie chart of market share: Google 32%, Apple 18%, Samsung 15%, Others 35%'"></textarea>
+              <button class="ai-send-btn" id="ai-send-btn" onclick="sendAIRequest()">✨ Generate Chart Data</button>
+            </div>
+            <div id="ai-status" class="ai-status"></div>
+            <div style="margin-top:16px">
+              <label style="font-size:12px;color:var(--text2);display:block;margin-bottom:8px">Quick prompts:</label>
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <button class="btn-outline" style="text-align:left;padding:7px 10px;font-size:12px" onclick="setQuickPrompt('Monthly revenue for a growing SaaS company over 12 months with 2 products')">📈 SaaS Revenue</button>
+                <button class="btn-outline" style="text-align:left;padding:7px 10px;font-size:12px" onclick="setQuickPrompt('Browser market share globally in 2024')">🌐 Market Share</button>
+                <button class="btn-outline" style="text-align:left;padding:7px 10px;font-size:12px" onclick="setQuickPrompt('Temperature comparison across 4 seasons in 5 cities')">🌡️ Temperature Data</button>
+                <button class="btn-outline" style="text-align:left;padding:7px 10px;font-size:12px" onclick="setQuickPrompt('Weekly user growth and churn for a mobile app over 8 weeks')">📱 User Metrics</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROJECTS VIEW -->
+  <div id="projects-view" class="hidden" style="flex:1;overflow-y:auto;padding:24px">
+    <div class="projects-header">
+      <h2>My Projects</h2>
+      <button class="btn-sm" onclick="createNewProject()">+ New Chart</button>
+    </div>
+    <div class="projects-grid" id="projects-grid"></div>
+  </div>
+</div>
+
+<!-- API KEY MODAL -->
+<div class="modal-overlay hidden" id="api-key-modal">
+  <div class="modal">
+    <h3>🔑 API Key Settings</h3>
+    <p style="color:var(--text2);font-size:13px;margin-bottom:16px">Enter your Anthropic API key to enable AI-powered chart generation. Your key is stored locally only.</p>
+    <div class="field">
+      <label>Anthropic API Key</label>
+      <input type="password" id="api-key-input" placeholder="sk-ant-..." style="width:100%">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeApiKeyModal()">Cancel</button>
+      <button class="btn-sm" onclick="saveApiKey()">Save Key</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast hidden" id="toast"></div>
+
+<script>
+// ============================================================
+//  DATABASE (localStorage)
+// ============================================================
+const DB = {
+  getUsers: () => JSON.parse(localStorage.getItem('qc_users') || '[]'),
+  saveUsers: u => localStorage.setItem('qc_users', JSON.stringify(u)),
+  getSession: () => JSON.parse(localStorage.getItem('qc_session') || 'null'),
+  saveSession: s => localStorage.setItem('qc_session', JSON.stringify(s)),
+  clearSession: () => localStorage.removeItem('qc_session'),
+  getProjects: uid => JSON.parse(localStorage.getItem(`qc_projects_${uid}`) || '[]'),
+  saveProjects: (uid, p) => localStorage.setItem(`qc_projects_${uid}`, JSON.stringify(p)),
+  getApiKey: () => localStorage.getItem('qc_apikey') || '',
+  saveApiKey: k => localStorage.setItem('qc_apikey', k),
+};
+
+// ============================================================
+//  AUTH
+// ============================================================
+let currentUser = null;
+
+function switchAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='register')));
+  document.getElementById('login-form').classList.toggle('hidden', tab !== 'login');
+  document.getElementById('register-form').classList.toggle('hidden', tab !== 'register');
+  document.getElementById('auth-msg').textContent = '';
+}
+
+function showAuthMsg(msg, type='error') {
+  const el = document.getElementById('auth-msg');
+  el.textContent = msg;
+  el.className = type === 'success' ? 'auth-success' : 'auth-error';
+}
+
+function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pw = document.getElementById('login-password').value;
+  if (!email || !pw) return showAuthMsg('Please fill in all fields.');
+  const users = DB.getUsers();
+  const user = users.find(u => u.email === email && u.password === btoa(pw));
+  if (!user) return showAuthMsg('Invalid email or password.');
+  DB.saveSession(user);
+  enterApp(user);
+}
+
+function doRegister() {
+  const name = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const pw = document.getElementById('reg-password').value;
+  if (!name || !email || !pw) return showAuthMsg('Please fill in all fields.');
+  if (pw.length < 6) return showAuthMsg('Password must be at least 6 characters.');
+  const users = DB.getUsers();
+  if (users.find(u => u.email === email)) return showAuthMsg('Email already registered.');
+  const user = { id: Date.now().toString(), name, email, password: btoa(pw) };
+  users.push(user);
+  DB.saveUsers(users);
+  DB.saveSession(user);
+  showAuthMsg('Account created!', 'success');
+  setTimeout(() => enterApp(user), 500);
+}
+
+function doLogout() {
+  DB.clearSession();
+  currentUser = null;
+  document.getElementById('auth-screen').classList.remove('hidden');
+  document.getElementById('app').classList.add('hidden');
+}
+
+function enterApp(user) {
+  currentUser = user;
+  document.getElementById('auth-screen').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('topbar-username').textContent = user.name;
+  document.getElementById('user-avatar-btn').textContent = user.name[0].toUpperCase();
+  document.getElementById('api-key-input').value = DB.getApiKey();
+  initApp();
+}
+
+// ============================================================
+//  CHART STATE
+// ============================================================
+let chartInstance = null;
+let chartOptions = {
+  smooth: false, legend: true, grid: true, stacked: false, animation: true,
+  borderRadius: 4, borderWidth: 1, pointRadius: 4, fillAlpha: 0.2,
+  legendPosition: 'top', bgColor: '#13131a', gridColor: '#2a2a3a', textColor: '#e8e8f0'
+};
+let currentChartType = 'bar';
+let currentProjectId = null;
+
+let chartData = {
+  labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+  datasets: [
+    { label: 'Dataset 1', data: [65, 78, 52, 91, 84, 70], color: '#6c63ff', visible: true },
+    { label: 'Dataset 2', data: [40, 55, 73, 48, 62, 88], color: '#ff6584', visible: true }
+  ]
+};
+
+const PALETTES = [
+  ['#6c63ff','#ff6584','#43e97b','#f7971e','#4facfe','#a18cd1'],
+  ['#ff6b6b','#feca57','#48dbfb','#ff9ff3','#54a0ff','#5f27cd'],
+  ['#2ed573','#1e90ff','#ff4757','#ffa502','#eccc68','#a29bfe'],
+  ['#fd79a8','#e17055','#00b894','#0984e3','#6c5ce7','#fdcb6e'],
+  ['#b2bec3','#636e72','#2d3436','#74b9ff','#a29bfe','#fd79a8'],
+];
+
+let activePalette = 0;
+
+const CHART_TYPES = [
+  { id: 'bar', label: 'Bar', icon: `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="10" width="4" height="11"/><rect x="10" y="6" width="4" height="15"/><rect x="17" y="3" width="4" height="18"/></svg>` },
+  { id: 'horizontalBar', label: 'H-Bar', icon: `<svg viewBox="0 0 24 24" fill="currentColor"><rect y="3" x="3" height="4" width="11"/><rect y="10" x="3" height="4" width="15"/><rect y="17" x="3" height="4" width="8"/></svg>` },
+  { id: 'line', label: 'Line', icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3,18 8,10 13,14 18,6 21,9"/></svg>` },
+  { id: 'area', label: 'Area', icon: `<svg viewBox="0 0 24 24" fill="currentColor" opacity="0.7"><polygon points="3,18 8,10 13,14 18,6 21,9 21,18"/></svg>` },
+  { id: 'pie', label: 'Pie', icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><line x1="12" y1="12" x2="12" y2="3"/><line x1="12" y1="12" x2="20" y2="15"/></svg>` },
+  { id: 'doughnut', label: 'Donut', icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>` },
+  { id: 'polarArea', label: 'Polar', icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/></svg>` },
+  { id: 'radar', label: 'Radar', icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="12,3 21,9 21,18 12,21 3,18 3,9"/><polygon points="12,7 17,10 17,16 12,18 7,16 7,10"/></svg>` },
+  { id: 'bubble', label: 'Bubble', icon: `<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="7" cy="15" r="4"/><circle cx="17" cy="9" r="3"/><circle cx="13" cy="18" r="2"/></svg>` },
+  { id: 'scatter', label: 'Scatter', icon: `<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="18" r="2"/><circle cx="10" cy="10" r="2"/><circle cx="15" cy="15" r="2"/><circle cx="18" cy="7" r="2"/></svg>` },
+  { id: 'mixed', label: 'Mixed', icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="12" width="4" height="8" fill="currentColor"/><rect x="10" y="8" width="4" height="12" fill="currentColor"/><polyline points="3,10 10,6 17,9 21,4"/></svg>` },
+  { id: 'waterfall', label: 'Waterfall', icon: `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="8" width="4" height="6" opacity="0.6"/><rect x="9" y="5" width="4" height="5"/><rect x="15" y="11" width="4" height="4" opacity="0.6"/></svg>` },
+];
+
+// ============================================================
+//  INIT
+// ============================================================
+function initApp() {
+  renderChartTypeGrid();
+  renderColorPalette();
+  renderDataTable();
+  renderLayers();
+  renderChart();
+  updateStats();
+  // Check for existing session
+  const s = DB.getSession();
+  if (s && s.id === currentUser?.id) {
+    const projects = DB.getProjects(currentUser.id);
+    if (projects.length) {
+      // auto-load last project
+    }
+  }
+}
+
+// Auto-login on load
+window.addEventListener('load', () => {
+  const session = DB.getSession();
+  if (session) enterApp(session);
+});
+
+// ============================================================
+//  CHART TYPE GRID
+// ============================================================
+function renderChartTypeGrid() {
+  const grid = document.getElementById('chart-type-grid');
+  grid.innerHTML = CHART_TYPES.map(t => `
+    <button class="chart-type-btn ${t.id === currentChartType ? 'active' : ''}" onclick="setChartType('${t.id}')" title="${t.label}">
+      ${t.icon}
+      <span>${t.label}</span>
+    </button>
+  `).join('');
+}
+
+function setChartType(type) {
+  currentChartType = type;
+  renderChartTypeGrid();
+  renderChart();
+}
+
+// ============================================================
+//  COLOR PALETTE
+// ============================================================
+function renderColorPalette() {
+  const wrap = document.getElementById('color-palette-btns');
+  wrap.innerHTML = PALETTES.map((p, pi) => `
+    <div style="display:flex;gap:3px;align-items:center;margin-bottom:4px;width:100%">
+      ${p.map((c, ci) => `<div class="color-swatch ${pi===activePalette ? 'active' : ''}" style="background:${c}" onclick="applyPaletteColor(${pi},${ci},'${c}')" title="${c}"></div>`).join('')}
+      <button style="padding:2px 8px;background:none;border:1px solid var(--border);border-radius:4px;color:var(--text2);font-size:10px" onclick="applyFullPalette(${pi})">Apply</button>
+    </div>
+  `).join('');
+}
+
+function applyPaletteColor(pi, ci, color) {
+  const dsIdx = ci % chartData.datasets.length;
+  if (chartData.datasets[dsIdx]) {
+    chartData.datasets[dsIdx].color = color;
+    renderLayers();
+    renderChart();
+  }
+}
+
+function applyFullPalette(pi) {
+  activePalette = pi;
+  const palette = PALETTES[pi];
+  chartData.datasets.forEach((ds, i) => {
+    ds.color = palette[i % palette.length];
+  });
+  renderColorPalette();
+  renderLayers();
+  renderChart();
+}
+
+// ============================================================
+//  OPTIONS
+// ============================================================
+function toggleOption(key) {
+  chartOptions[key] = !chartOptions[key];
+  const btn = document.getElementById(`toggle-${key}`);
+  btn.classList.toggle('on', chartOptions[key]);
+  renderChart();
+}
+
+function updateChartOptions() {
+  chartOptions.borderRadius = parseInt(document.getElementById('border-radius').value);
+  chartOptions.borderWidth = parseInt(document.getElementById('border-width').value);
+  chartOptions.pointRadius = parseInt(document.getElementById('point-radius').value);
+  chartOptions.fillAlpha = parseFloat(document.getElementById('fill-alpha').value) / 10;
+  chartOptions.legendPosition = document.getElementById('legend-position').value;
+  chartOptions.bgColor = document.getElementById('bg-color').value;
+  chartOptions.gridColor = document.getElementById('grid-color').value;
+  chartOptions.textColor = document.getElementById('text-color').value;
+  renderChart();
+}
+
+// ============================================================
+//  LAYERS
+// ============================================================
+function renderLayers() {
+  const list = document.getElementById('layers-list');
+  list.innerHTML = chartData.datasets.map((ds, i) => `
+    <div class="layer-item ${i===0?'active':''}" onclick="selectLayer(${i})">
+      <div class="layer-dot" style="background:${ds.color}"></div>
+      <span class="layer-name">${ds.label}</span>
+      <input type="color" class="layer-color-swatch" value="${ds.color}" title="Change color"
+        oninput="changeLayerColor(${i},this.value)" onclick="event.stopPropagation()">
+      <button class="layer-vis" onclick="toggleLayerVisibility(${i},event)" title="${ds.visible!==false?'Hide':'Show'}">
+        ${ds.visible!==false ? '👁' : '🚫'}
+      </button>
+      <button class="layer-vis" onclick="removeDataset(${i},event)" title="Delete" style="color:var(--accent2)">✕</button>
+    </div>
+  `).join('');
+}
+
+function selectLayer(i) {
+  document.querySelectorAll('.layer-item').forEach((el, idx) => el.classList.toggle('active', idx===i));
+}
+
+function changeLayerColor(i, color) {
+  chartData.datasets[i].color = color;
+  renderLayers();
+  renderChart();
+}
+
+function toggleLayerVisibility(i, e) {
+  e.stopPropagation();
+  chartData.datasets[i].visible = chartData.datasets[i].visible === false ? true : false;
+  renderLayers();
+  renderChart();
+}
+
+function removeDataset(i, e) {
+  e.stopPropagation();
+  if (chartData.datasets.length <= 1) return showToast('Need at least one dataset', 'error');
+  chartData.datasets.splice(i, 1);
+  renderLayers();
+  renderDataTable();
+  renderChart();
+}
+
+function addDataset() {
+  const colors = PALETTES[activePalette];
+  const newColor = colors[chartData.datasets.length % colors.length];
+  chartData.datasets.push({
+    label: `Dataset ${chartData.datasets.length + 1}`,
+    data: chartData.labels.map(() => Math.floor(Math.random() * 80 + 20)),
+    color: newColor,
+    visible: true
+  });
+  renderLayers();
+  renderDataTable();
+  renderChart();
+}
+
+// ============================================================
+//  DATA TABLE
+// ============================================================
+function renderDataTable() {
+  const table = document.getElementById('data-table');
+  const headers = ['Label', ...chartData.datasets.map(d => d.label)];
+  table.innerHTML = `
+    <thead><tr>${headers.map((h, i) => `<th contenteditable="${i>0}" onblur="renameDataset(${i-1},this.textContent)">${h}</th>`).join('')}</tr></thead>
+    <tbody>
+      ${chartData.labels.map((lbl, ri) => `
+        <tr>
+          <td><input value="${lbl}" onchange="updateLabel(${ri},this.value)"></td>
+          ${chartData.datasets.map((ds, di) => `<td><input type="number" value="${ds.data[ri]??0}" onchange="updateCell(${ri},${di},this.value)"></td>`).join('')}
+        </tr>
+      `).join('')}
+    </tbody>
+  `;
+}
+
+function updateLabel(ri, val) {
+  chartData.labels[ri] = val;
+  renderChart();
+}
+
+function updateCell(ri, di, val) {
+  chartData.datasets[di].data[ri] = parseFloat(val) || 0;
+  renderChart();
+  updateStats();
+}
+
+function renameDataset(di, name) {
+  if (di < 0) return;
+  chartData.datasets[di].label = name;
+  renderLayers();
+  renderChart();
+}
+
+function addDataRow() {
+  chartData.labels.push(`Label ${chartData.labels.length + 1}`);
+  chartData.datasets.forEach(ds => ds.data.push(Math.floor(Math.random() * 60 + 20)));
+  renderDataTable();
+  renderChart();
+  updateStats();
+}
+
+function addColumn() {
+  const colors = PALETTES[activePalette];
+  chartData.datasets.push({
+    label: `Dataset ${chartData.datasets.length + 1}`,
+    data: chartData.labels.map(() => Math.floor(Math.random() * 80 + 20)),
+    color: colors[chartData.datasets.length % colors.length],
+    visible: true
+  });
+  renderLayers();
+  renderDataTable();
+  renderChart();
+}
+
+// ============================================================
+//  CHART RENDERING
+// ============================================================
+function hexToRgba(hex, alpha) {
+  const r = parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function buildDatasets() {
+  return chartData.datasets.filter(ds => ds.visible !== false).map((ds, i) => {
+    const base = {
+      label: ds.label,
+      data: ds.data,
+      backgroundColor: hexToRgba(ds.color, ['pie','doughnut','polarArea'].includes(currentChartType) ? 0.85 : chartOptions.fillAlpha),
+      borderColor: ds.color,
+      borderWidth: chartOptions.borderWidth,
+      borderRadius: chartOptions.borderRadius,
+      pointRadius: chartOptions.pointRadius,
+      fill: currentChartType === 'area',
+      tension: chartOptions.smooth ? 0.4 : 0,
+    };
+    if (currentChartType === 'mixed') {
+      base.type = i === 0 ? 'bar' : 'line';
+      base.fill = i > 0;
+    }
+    if (currentChartType === 'bubble') {
+      base.data = ds.data.map((v,j) => ({ x: j, y: v, r: Math.max(4, v/10) }));
+    }
+    if (currentChartType === 'scatter') {
+      base.data = ds.data.map((v,j) => ({ x: j * 1.5 + Math.random()*2, y: v }));
+    }
+    if (['pie','doughnut','polarArea'].includes(currentChartType)) {
+      base.backgroundColor = chartData.datasets[0].data.map((_,ci) => {
+        const palette = PALETTES[activePalette];
+        return hexToRgba(palette[ci % palette.length], 0.85);
+      });
+      base.borderColor = chartData.datasets[0].data.map((_,ci) => PALETTES[activePalette][ci % PALETTES[activePalette].length]);
+    }
+    return base;
+  });
+}
+
+function buildWaterfallDatasets() {
+  const data = chartData.datasets[0].data;
+  const running = [];
+  let cumulative = 0;
+  const bases = [], vals = [], colors = [];
+  data.forEach((v, i) => {
+    bases.push(Math.min(cumulative, cumulative + v));
+    vals.push(Math.abs(v));
+    colors.push(v >= 0 ? PALETTES[activePalette][0] : PALETTES[activePalette][1]);
+    cumulative += v;
+  });
+  return [{
+    label: chartData.datasets[0].label,
+    data: vals,
+    backgroundColor: colors.map(c => hexToRgba(c, 0.85)),
+    borderColor: colors,
+    borderWidth: chartOptions.borderWidth,
+    borderRadius: chartOptions.borderRadius,
+    base: bases,
+  }];
+}
+
+function renderChart() {
+  const canvas = document.getElementById('main-chart');
+  const ctx = canvas.getContext('2d');
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+
+  const title = document.getElementById('chart-title-input')?.value || 'My Chart';
+  const subtitle = document.getElementById('chart-subtitle')?.value || '';
+
+  let type = currentChartType;
+  let datasets;
+
+  if (type === 'horizontalBar') { type = 'bar'; }
+  else if (type === 'area') { type = 'line'; }
+  else if (type === 'mixed') { type = 'bar'; }
+
+  if (currentChartType === 'waterfall') {
+    type = 'bar';
+    datasets = buildWaterfallDatasets();
+  } else {
+    datasets = buildDatasets();
+  }
+
+  const isCartesian = !['pie','doughnut','polarArea','radar'].includes(currentChartType);
+  const isHoriz = currentChartType === 'horizontalBar';
+
+  const scalesConfig = isCartesian ? {
+    x: {
+      stacked: chartOptions.stacked,
+      indexAxis: isHoriz ? 'y' : undefined,
+      grid: { color: chartOptions.grid ? chartOptions.gridColor : 'transparent', lineWidth: 0.5 },
+      ticks: { color: chartOptions.textColor, font: { size: 11 } },
+      border: { color: chartOptions.gridColor }
+    },
+    y: {
+      stacked: chartOptions.stacked,
+      grid: { color: chartOptions.grid ? chartOptions.gridColor : 'transparent', lineWidth: 0.5 },
+      ticks: { color: chartOptions.textColor, font: { size: 11 } },
+      border: { color: chartOptions.gridColor }
+    }
+  } : (currentChartType === 'radar' ? {
+    r: {
+      grid: { color: chartOptions.gridColor },
+      ticks: { color: chartOptions.textColor, backdropColor: 'transparent', font: { size: 10 } },
+      pointLabels: { color: chartOptions.textColor, font: { size: 11 } },
+      angleLines: { color: chartOptions.gridColor }
+    }
+  } : undefined);
+
+  if (isHoriz) {
+    scalesConfig.x.indexAxis = undefined;
+    delete scalesConfig.x.indexAxis;
+  }
+
+  chartInstance = new Chart(ctx, {
+    type: type,
+    data: {
+      labels: ['pie','doughnut','polarArea'].includes(currentChartType) ? chartData.labels : chartData.labels,
+      datasets: datasets
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: chartOptions.animation ? { duration: 600, easing: 'easeInOutQuart' } : false,
+      indexAxis: isHoriz ? 'y' : 'x',
+      plugins: {
+        legend: {
+          display: chartOptions.legend,
+          position: chartOptions.legendPosition,
+          labels: { color: chartOptions.textColor, font: { size: 12 }, padding: 16, usePointStyle: true, pointStyleWidth: 10 }
+        },
+        title: {
+          display: !!title,
+          text: subtitle ? [title, subtitle] : title,
+          color: chartOptions.textColor,
+          font: { size: 16, weight: '600' },
+          padding: { bottom: 16 }
+        },
+        tooltip: {
+          backgroundColor: '#1a1a24',
+          titleColor: '#e8e8f0',
+          bodyColor: '#9090a8',
+          borderColor: '#2a2a3a',
+          borderWidth: 1,
+          padding: 12,
+          cornerRadius: 8,
+        }
+      },
+      scales: scalesConfig,
+    }
+  });
+
+  canvas.parentElement.style.background = chartOptions.bgColor;
+}
+
+// ============================================================
+//  STATS
+// ============================================================
+function updateStats() {
+  const stats = document.getElementById('chart-stats');
+  const allVals = chartData.datasets.flatMap(d => d.data.filter(v => !isNaN(v)));
+  if (!allVals.length) { stats.innerHTML = ''; return; }
+  const total = allVals.reduce((a,b)=>a+b,0);
+  const avg = (total / allVals.length).toFixed(1);
+  const max = Math.max(...allVals);
+  const min = Math.min(...allVals);
+  const items = [
+    { label: 'Total', value: total.toLocaleString() },
+    { label: 'Average', value: avg },
+    { label: 'Maximum', value: max.toLocaleString() },
+    { label: 'Minimum', value: min.toLocaleString() },
+  ];
+  stats.innerHTML = items.map(s => `
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 16px">
+      <div style="font-size:11px;color:var(--text2);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px">${s.label}</div>
+      <div style="font-size:20px;font-weight:700;color:var(--text)">${s.value}</div>
+    </div>
+  `).join('');
+}
+
+// ============================================================
+//  VIEW SWITCHING
+// ============================================================
+function switchView(v) {
+  document.getElementById('nav-editor').classList.toggle('active', v==='editor');
+  document.getElementById('nav-projects').classList.toggle('active', v==='projects');
+  document.getElementById('editor-view').classList.toggle('hidden', v!=='editor');
+  document.getElementById('projects-view').classList.toggle('hidden', v!=='projects');
+  if (v === 'projects') renderProjectsGrid();
+}
+
+function switchPanelTab(tab) {
+  ['data','import','ai'].forEach(t => {
+    document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+    document.querySelectorAll('.panel-tab').forEach((el, i) => {
+      if (['data','import','ai'][i] === tab) el.classList.add('active');
+      else el.classList.remove('active');
+    });
+  });
+}
+
+// ============================================================
+//  PROJECTS
+// ============================================================
+function saveProject() {
+  if (!currentUser) return;
+  const projects = DB.getProjects(currentUser.id);
+  const title = document.getElementById('chart-title-input').value || 'Untitled';
+  const now = new Date().toLocaleString();
+
+  const snapshot = {
+    id: currentProjectId || Date.now().toString(),
+    title,
+    chartType: currentChartType,
+    chartData: JSON.parse(JSON.stringify(chartData)),
+    chartOptions: { ...chartOptions },
+    savedAt: now
+  };
+
+  if (currentProjectId) {
+    const idx = projects.findIndex(p => p.id === currentProjectId);
+    if (idx > -1) projects[idx] = snapshot;
+    else projects.push(snapshot);
+  } else {
+    currentProjectId = snapshot.id;
+    projects.push(snapshot);
+  }
+  DB.saveProjects(currentUser.id, projects);
+  showToast('Project saved!', 'success');
+}
+
+function loadProject(project) {
+  currentProjectId = project.id;
+  currentChartType = project.chartType;
+  chartData = JSON.parse(JSON.stringify(project.chartData));
+  Object.assign(chartOptions, project.chartOptions);
+  document.getElementById('chart-title-input').value = project.title;
+  // Sync controls
+  ['smooth','legend','grid','stacked','animation'].forEach(k => {
+    const btn = document.getElementById(`toggle-${k}`);
+    if (btn) btn.classList.toggle('on', !!chartOptions[k]);
+  });
+  document.getElementById('border-radius').value = chartOptions.borderRadius;
+  document.getElementById('border-width').value = chartOptions.borderWidth;
+  document.getElementById('point-radius').value = chartOptions.pointRadius;
+  document.getElementById('fill-alpha').value = Math.round(chartOptions.fillAlpha * 10);
+  document.getElementById('border-radius-val').textContent = chartOptions.borderRadius;
+  document.getElementById('border-width-val').textContent = chartOptions.borderWidth;
+  document.getElementById('point-radius-val').textContent = chartOptions.pointRadius;
+  document.getElementById('fill-alpha-val').textContent = chartOptions.fillAlpha.toFixed(1);
+  document.getElementById('legend-position').value = chartOptions.legendPosition || 'top';
+  document.getElementById('bg-color').value = chartOptions.bgColor || '#13131a';
+  document.getElementById('grid-color').value = chartOptions.gridColor || '#2a2a3a';
+  document.getElementById('text-color').value = chartOptions.textColor || '#e8e8f0';
+  renderChartTypeGrid();
+  renderColorPalette();
+  renderLayers();
+  renderDataTable();
+  renderChart();
+  updateStats();
+  switchView('editor');
+  showToast(`Loaded: ${project.title}`);
+}
+
+function deleteProject(id, e) {
+  e && e.stopPropagation();
+  if (!confirm('Delete this project?')) return;
+  const projects = DB.getProjects(currentUser.id).filter(p => p.id !== id);
+  DB.saveProjects(currentUser.id, projects);
+  if (currentProjectId === id) { currentProjectId = null; }
+  renderProjectsGrid();
+  showToast('Project deleted');
+}
+
+function createNewProject() {
+  currentProjectId = null;
+  chartData = {
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+    datasets: [
+      { label: 'Dataset 1', data: [65,78,52,91,84,70], color: '#6c63ff', visible: true },
+    ]
+  };
+  currentChartType = 'bar';
+  document.getElementById('chart-title-input').value = 'New Chart';
+  renderChartTypeGrid();
+  renderLayers();
+  renderDataTable();
+  renderChart();
+  updateStats();
+  switchView('editor');
+}
+
+function renderProjectsGrid() {
+  const grid = document.getElementById('projects-grid');
+  const projects = DB.getProjects(currentUser.id);
+  grid.innerHTML = `
+    <div class="project-card new-project-card" onclick="createNewProject()">
+      <span>+</span>
+      <p>New Chart</p>
+    </div>
+    ${projects.slice().reverse().map(p => `
+      <div class="project-card" onclick="loadProject(${JSON.stringify(p).replace(/"/g,'&quot;')})">
+        <div class="project-card-preview">
+          <div style="font-size:40px">${getChartEmoji(p.chartType)}</div>
+        </div>
+        <div class="project-card-actions">
+          <button class="icon-btn" onclick="deleteProject('${p.id}',event)" title="Delete">✕</button>
+        </div>
+        <h4>${p.title}</h4>
+        <p>${p.chartType} chart · ${p.savedAt}</p>
+      </div>
+    `).join('')}
+  `;
+}
+
+function getChartEmoji(type) {
+  const map = { bar:'📊', line:'📈', area:'📉', pie:'🥧', doughnut:'🍩', radar:'🕸️', bubble:'🔵', scatter:'💫', polarArea:'🌀', mixed:'📊', waterfall:'📊', horizontalBar:'📊' };
+  return map[type] || '📊';
+}
+
+// ============================================================
+//  IMPORT
+// ============================================================
+function handleDragOver(e) { e.preventDefault(); document.getElementById('drop-zone').classList.add('drag-over'); }
+function handleDragLeave(e) { document.getElementById('drop-zone').classList.remove('drag-over'); }
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) processFile(file);
+}
+function handleFileImport(e) {
+  const file = e.target.files[0];
+  if (file) processFile(file);
+}
+
+function processFile(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const text = e.target.result;
+    if (file.name.endsWith('.json')) importJSON(text);
+    else importCSVText(text);
+  };
+  reader.readAsText(file);
+}
+
+function importCSVText(text) {
+  const result = Papa.parse(text.trim(), { header: true, dynamicTyping: true, skipEmptyLines: true });
+  if (!result.data.length) return showToast('No data found', 'error');
+  const cols = result.meta.fields;
+  if (!cols.length) return showToast('No columns found', 'error');
+  const labelCol = cols[0];
+  const valueCols = cols.slice(1);
+  chartData.labels = result.data.map(r => String(r[labelCol]));
+  chartData.datasets = valueCols.map((col, i) => ({
+    label: col,
+    data: result.data.map(r => parseFloat(r[col]) || 0),
+    color: PALETTES[activePalette][i % PALETTES[activePalette].length],
+    visible: true
+  }));
+  if (!chartData.datasets.length) {
+    chartData.datasets = [{ label: labelCol, data: result.data.map(r => parseFloat(r[labelCol]) || 0), color: PALETTES[activePalette][0], visible: true }];
+  }
+  renderLayers();
+  renderDataTable();
+  renderChart();
+  updateStats();
+  showToast(`Imported ${result.data.length} rows`, 'success');
+}
+
+function importJSON(text) {
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed.labels && parsed.datasets) {
+      chartData = parsed;
+    } else if (Array.isArray(parsed)) {
+      const keys = Object.keys(parsed[0]);
+      chartData.labels = parsed.map(r => String(r[keys[0]]));
+      chartData.datasets = keys.slice(1).map((k, i) => ({
+        label: k, data: parsed.map(r => parseFloat(r[k]) || 0),
+        color: PALETTES[activePalette][i % PALETTES[activePalette].length], visible: true
+      }));
+    }
+    renderLayers();
+    renderDataTable();
+    renderChart();
+    updateStats();
+    showToast('JSON imported!', 'success');
+  } catch(e) { showToast('Invalid JSON', 'error'); }
+}
+
+function importPastedCSV() {
+  const text = document.getElementById('paste-csv').value;
+  if (!text.trim()) return showToast('Nothing to parse', 'error');
+  importCSVText(text);
+}
+
+// ============================================================
+//  AI
+// ============================================================
+function setQuickPrompt(text) {
+  document.getElementById('ai-prompt').value = text;
+  switchPanelTab('ai');
+}
+
+async function sendAIRequest() {
+  const apiKey = DB.getApiKey();
+  if (!apiKey) return showApiKeyModal();
+  const prompt = document.getElementById('ai-prompt').value.trim();
+  if (!prompt) return showToast('Enter a description first', 'error');
+
+  const btn = document.getElementById('ai-send-btn');
+  const status = document.getElementById('ai-status');
+  btn.disabled = true;
+  btn.textContent = '⏳ Generating...';
+  status.textContent = 'Asking AI...';
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: `You are a chart data generator. Return ONLY valid JSON, no markdown, no explanation.
+Return this exact structure:
+{
+  "chartType": "bar|line|pie|doughnut|radar|area|scatter|bubble|polarArea",
+  "title": "Chart Title",
+  "labels": ["label1","label2",...],
+  "datasets": [
+    {"label":"Dataset Name","data":[n1,n2,...],"color":"#hexcolor"},
+    ...
+  ]
+}
+Make realistic, plausible data. Use nice hex colors. Keep labels short.`,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+    const text = data.content?.map(b=>b.text||'').join('');
+    const clean = text.replace(/```json|```/g,'').trim();
+    const parsed = JSON.parse(clean);
+
+    if (parsed.chartType) { currentChartType = parsed.chartType; renderChartTypeGrid(); }
+    if (parsed.title) document.getElementById('chart-title-input').value = parsed.title;
+    chartData.labels = parsed.labels || [];
+    chartData.datasets = (parsed.datasets || []).map((ds, i) => ({
+      label: ds.label || `Dataset ${i+1}`,
+      data: ds.data || [],
+      color: ds.color || PALETTES[activePalette][i % PALETTES[activePalette].length],
+      visible: true
+    }));
+
+    renderLayers();
+    renderDataTable();
+    renderChart();
+    updateStats();
+    status.textContent = '✅ Chart generated!';
+    showToast('Chart generated!', 'success');
+  } catch(e) {
+    status.textContent = '❌ Error: ' + e.message;
+    showToast('AI error: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ Generate Chart Data';
+  }
+}
+
+// ============================================================
+//  EXPORT
+// ============================================================
+function toggleExportMenu() {
+  document.getElementById('export-menu').classList.toggle('hidden');
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#export-menu') && !e.target.closest('.btn-icon')) {
+    document.getElementById('export-menu')?.classList.add('hidden');
+  }
+});
+
+function exportChart(format) {
+  document.getElementById('export-menu').classList.add('hidden');
+  const canvas = document.getElementById('main-chart');
+  const link = document.createElement('a');
+  if (format === 'png') {
+    link.download = 'chart.png';
+    link.href = canvas.toDataURL('image/png');
+  } else if (format === 'jpg') {
+    link.download = 'chart.jpg';
+    link.href = canvas.toDataURL('image/jpeg', 0.95);
+  } else if (format === 'svg') {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><image href="${canvas.toDataURL()}" width="800" height="450"/></svg>`;
+    link.download = 'chart.svg';
+    link.href = URL.createObjectURL(new Blob([svg], {type:'image/svg+xml'}));
+  }
+  link.click();
+  showToast(`Exported as ${format.toUpperCase()}`, 'success');
+}
+
+function exportCSV() {
+  document.getElementById('export-menu').classList.add('hidden');
+  const header = ['Label', ...chartData.datasets.map(d => d.label)].join(',');
+  const rows = chartData.labels.map((lbl, i) => [lbl, ...chartData.datasets.map(d => d.data[i] ?? '')].join(','));
+  const csv = [header, ...rows].join('\n');
+  const link = document.createElement('a');
+  link.download = 'chart-data.csv';
+  link.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+  link.click();
+  showToast('CSV exported!', 'success');
+}
+
+function exportJSON() {
+  document.getElementById('export-menu').classList.add('hidden');
+  const json = JSON.stringify({ labels: chartData.labels, datasets: chartData.datasets }, null, 2);
+  const link = document.createElement('a');
+  link.download = 'chart-data.json';
+  link.href = URL.createObjectURL(new Blob([json], {type:'application/json'}));
+  link.click();
+  showToast('JSON exported!', 'success');
+}
+
+// ============================================================
+//  API KEY MODAL
+// ============================================================
+function showApiKeyModal() {
+  document.getElementById('api-key-modal').classList.remove('hidden');
+  document.getElementById('api-key-input').value = DB.getApiKey();
+}
+function closeApiKeyModal() { document.getElementById('api-key-modal').classList.add('hidden'); }
+function saveApiKey() {
+  const key = document.getElementById('api-key-input').value.trim();
+  DB.saveApiKey(key);
+  closeApiKeyModal();
+  showToast('API key saved!', 'success');
+}
+
+// ============================================================
+//  TOAST
+// ============================================================
+let toastTimeout;
+function showToast(msg, type='info') {
+  clearTimeout(toastTimeout);
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = `toast ${type}`;
+  toast.classList.remove('hidden');
+  toastTimeout = setTimeout(() => toast.classList.add('hidden'), 3000);
+}
+</script>
+</body>
+</html>
